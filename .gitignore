@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+*.egg-info/
+dist/
+build/
+
+# Models (large files)
+*.pt
+*.pth
+*.pkl.bak
+*.h5
+*.onnx
+
+# Data
+backend/data/uploads/*
+backend/data/cache/*
+!backend/data/uploads/.gitkeep
+!backend/data/cache/.gitkeep
+
+# Environment variables
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+backend/test_predictions.json
+
+# Temporary files
+*.tmp
+*.temp
+.cache/

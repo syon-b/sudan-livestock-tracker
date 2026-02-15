@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sudan Livestock Tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg: #0a0a0a;
+            --surface: #151515;
+            --border: #2a2a2a;
+            --primary: #e87d4f;
+            --primary-dim: #b65c39;
+            --text: #e8e8e8;
+            --text-dim: #888888;
+            --success: #4ade80;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Header */
+        .header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 0;
+        }
+
+        .header-top {
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-dim);
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 8px var(--success);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 0;
+            padding: 0 24px;
+        }
+
+        .tab {
+            padding: 14px 24px;
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid transparent;
+            color: var(--text-dim);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tab:hover {
+            color: var(--text);
+        }
+
+        .tab.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+
+        /* Content */
+        .content {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .panel {
+            display: none;
+            width: 100%;
+            height: 100%;
+        }
+
+        .panel.active {
+            display: block;
+        }
+
+        /* Map */
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .map-overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(21, 21, 21, 0.95);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px 16px;
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: var(--text-dim);
+            margin-bottom: 8px;
+        }
+
+        .legend-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .legend-dot.detected {
+            background: var(--primary);
+            box-shadow: 0 0 8px var(--primary);
+        }
+
+        .legend-dot.predicted {
+            background: #fbbf24;
+            box-shadow: 0 0 8px #fbbf24;
+        }
+
+        .map-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 8px;
+            background: rgba(21, 21, 21, 0.95);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px;
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+        }
+
+        .map-btn {
+            padding: 6px 14px;
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-dim);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .map-btn:hover {
+            color: var(--text);
+            border-color: var(--primary);
+        }
+
+        .map-btn.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: var(--bg);
+        }
+
+        /* Leaflet custom */
+        .cow-marker {
+            width: 14px !important;
+            height: 14px !important;
+            background: var(--primary);
+            border: 2px solid #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 15px rgba(232, 125, 79, 0.8);
+            margin-left: -7px !important;
+            margin-top: -7px !important;
+            animation: markerPulse 2.5s ease-in-out infinite;
+        }
+
+        @keyframes markerPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        .leaflet-popup-content-wrapper {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+        }
+
+        .leaflet-popup-tip {
+            background: var(--surface);
+        }
+
+        .leaflet-container a.leaflet-popup-close-button {
+            color: var(--text-dim);
+        }
+
+        .leaflet-control-attribution {
+            background: rgba(21, 21, 21, 0.8) !important;
+            color: var(--text-dim) !important;
+            font-size: 10px !important;
+        }
+
+        .leaflet-control-zoom {
+            border: 1px solid var(--border) !important;
+            border-radius: 8px !important;
+            overflow: hidden;
+        }
+
+        .leaflet-control-zoom a {
+            background: var(--surface) !important;
+            border-bottom: 1px solid var(--border) !important;
+            color: var(--text) !important;
+        }
+
+        .leaflet-control-zoom a:hover {
+            background: var(--primary) !important;
+        }
+
+        /* Insights */
+        .insights-panel {
+            padding: 32px;
+            overflow-y: auto;
+            height: 100%;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+            max-width: 1200px;
+            margin: 0 auto 24px;
+        }
+
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.2s;
+        }
+
+        .stat-card:hover {
+            border-color: var(--primary);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 4px;
+        }
+
+        .stat-change {
+            font-size: 13px;
+            color: var(--success);
+        }
+
+        .prediction-box {
+            background: var(--surface);
+            border: 1px solid var(--primary);
+            border-radius: 12px;
+            padding: 24px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .prediction-title {
+            font-size: 14px;
+            color: var(--primary);
+            font-weight: 600;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .prediction-text {
+            font-size: 15px;
+            color: var(--text-dim);
+            line-height: 1.6;
+        }
+
+        /* Settings */
+        .settings-panel {
+            padding: 32px;
+            overflow-y: auto;
+            height: 100%;
+        }
+
+        .settings-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .settings-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .setting-row {
+            margin-bottom: 20px;
+        }
+
+        .setting-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .setting-label {
+            font-size: 13px;
+            color: var(--text);
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .select, .file-input {
+            width: 100%;
+            padding: 10px 12px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 13px;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .select:focus, .file-input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .toggle-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .toggle-row:last-child {
+            border-bottom: none;
+        }
+
+        .switch {
+            position: relative;
+            width: 40px;
+            height: 22px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            inset: 0;
+            background: var(--border);
+            border-radius: 22px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background: var(--bg);
+            border-radius: 50%;
+            transition: 0.3s;
+        }
+
+        input:checked + .slider {
+            background: var(--primary);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(18px);
+        }
+
+        /* Model Management */
+        .model-list {
+            margin-top: 16px;
+        }
+
+        .model-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+
+        .model-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .model-name {
+            font-size: 13px;
+            color: var(--text);
+            font-weight: 500;
+        }
+
+        .model-size {
+            font-size: 11px;
+            color: var(--text-dim);
+        }
+
+        .model-badge {
+            padding: 4px 10px;
+            background: rgba(74, 222, 128, 0.1);
+            border: 1px solid rgba(74, 222, 128, 0.3);
+            border-radius: 12px;
+            font-size: 11px;
+            color: var(--success);
+            font-weight: 600;
+        }
+
+        .upload-area {
+            border: 2px dashed var(--border);
+            border-radius: 8px;
+            padding: 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 12px;
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary);
+            background: rgba(232, 125, 79, 0.05);
+        }
+
+        .upload-icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        .upload-text {
+            font-size: 13px;
+            color: var(--text-dim);
+        }
+
+        .upload-hint {
+            font-size: 11px;
+            color: var(--text-dim);
+            margin-top: 4px;
+        }
+
+        /* Scrollbar */
+        .insights-panel::-webkit-scrollbar,
+        .settings-panel::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .insights-panel::-webkit-scrollbar-track,
+        .settings-panel::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+
+        .insights-panel::-webkit-scrollbar-thumb,
+        .settings-panel::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        .insights-panel::-webkit-scrollbar-thumb:hover,
+        .settings-panel::-webkit-scrollbar-thumb:hover {
+            background: var(--primary);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-top">
+                <div class="logo">Sudan Livestock Tracker</div>
+                <div class="status">
+                    <span class="status-dot"></span>
+                    <span>Sentinel-2 Active</span>
+                </div>
+            </div>
+
+            <!-- Tabs -->
+            <nav class="tabs">
+                <button class="tab active" data-panel="map">Map</button>
+                <button class="tab" data-panel="insights">Insights</button>
+                <button class="tab" data-panel="settings">Settings</button>
+            </nav>
+        </header>
+
+        <!-- Content -->
+        <main class="content">
+            <!-- Map Panel -->
+            <div class="panel active" id="map-panel">
+                <div id="map"></div>
+
+                <div class="map-overlay">
+                    <div class="legend-item">
+                        <div class="legend-dot detected"></div>
+                        <span>Detected Herds</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-dot predicted"></div>
+                        <span>Predicted Path</span>
+                    </div>
+                </div>
+
+                <div class="map-controls">
+                    <button class="map-btn active" data-layer="satellite">Satellite</button>
+                    <button class="map-btn" data-layer="terrain">Terrain</button>
+                    <button class="map-btn" data-layer="streets">Streets</button>
+
+                    <!-- Focus mode controls -->
+                    <div style="border-left: 1px solid var(--border); margin: 0 8px; height: 24px;"></div>
+                    <button class="map-btn active" data-focus="all-cows">All Cows</button>
+                    <button class="map-btn" data-focus="conflict-areas">Conflict Areas</button>
+
+                    <!-- Time horizon selector -->
+                    <div style="border-left: 1px solid var(--border); margin: 0 8px; height: 24px;"></div>
+                    <select id="time-horizon" class="map-btn" style="padding: 6px 10px;">
+                        <option value="6">6 Hours</option>
+                        <option value="12">12 Hours</option>
+                        <option value="24" selected>24 Hours</option>
+                        <option value="48">48 Hours</option>
+                    </select>
+
+                    <!-- Detect button -->
+                    <div style="border-left: 1px solid var(--border); margin: 0 8px; height: 24px;"></div>
+                    <button class="map-btn" id="detect-btn" style="background: var(--primary); color: var(--bg);">Detect Cows</button>
+                </div>
+            </div>
+
+            <!-- Insights Panel -->
+            <div class="panel" id="insights-panel">
+                <div class="insights-panel">
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-label">Detected Herds</div>
+                            <div class="stat-value">247</div>
+                            <div class="stat-change">↑ +23 from yesterday</div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-label">Total Cattle</div>
+                            <div class="stat-value">3,842</div>
+                            <div class="stat-change">↑ +156 (4.2%)</div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-label">Coverage Area</div>
+                            <div class="stat-value">1,240 km²</div>
+                            <div class="stat-change" style="color: var(--text-dim);">Last scan: 2.3 hrs ago</div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-label">Model Confidence</div>
+                            <div class="stat-value">94.3%</div>
+                            <div class="stat-change">↑ +2.1% this week</div>
+                        </div>
+                    </div>
+
+                    <div class="prediction-box">
+                        <div class="prediction-title">AI Prediction</div>
+                        <div class="prediction-text">
+                            High probability of northward migration detected. 64% of herds expected to move toward water sources within 48-72 hours based on seasonal patterns and current weather data.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings Panel -->
+            <div class="panel" id="settings-panel">
+                <div class="settings-panel">
+                    <div class="settings-grid">
+                        <!-- Model Files -->
+                        <div class="settings-card">
+                            <h3 class="card-title">AI Model Files (.pkl)</h3>
+
+                            <div class="model-list">
+                                <div class="model-item">
+                                    <div class="model-info">
+                                        <span class="model-name">cow_detector_v3.pkl</span>
+                                        <span class="model-size">234 MB • YOLOv8</span>
+                                    </div>
+                                    <span class="model-badge">ACTIVE</span>
+                                </div>
+
+                                <div class="model-item">
+                                    <div class="model-info">
+                                        <span class="model-name">movement_predictor_lstm.pkl</span>
+                                        <span class="model-size">187 MB • LSTM</span>
+                                    </div>
+                                    <span class="model-badge">ACTIVE</span>
+                                </div>
+                            </div>
+
+                            <div class="upload-area" onclick="document.getElementById('file-upload').click()">
+                                <div class="upload-icon">↑</div>
+                                <div class="upload-text">Upload New Model</div>
+                                <div class="upload-hint">Drop .pkl file here or click to browse</div>
+                            </div>
+                            <input type="file" id="file-upload" accept=".pkl" style="display: none;">
+                        </div>
+
+                        <!-- Detection Settings -->
+                        <div class="settings-card">
+                            <h3 class="card-title">Detection Settings</h3>
+
+                            <div class="setting-row">
+                                <label class="setting-label">Scan Frequency</label>
+                                <select class="select">
+                                    <option>Every 6 hours (Recommended)</option>
+                                    <option>Every 12 hours</option>
+                                    <option>Daily</option>
+                                    <option>Real-time</option>
+                                </select>
+                            </div>
+
+                            <div class="setting-row">
+                                <label class="setting-label">Satellite Source</label>
+                                <select class="select">
+                                    <option>Sentinel-2 (10m)</option>
+                                    <option>Landsat 8 (15m)</option>
+                                    <option>Combined Sources</option>
+                                </select>
+                            </div>
+
+                            <div class="setting-row">
+                                <label class="setting-label">Minimum Confidence (%)</label>
+                                <select class="select">
+                                    <option>50%</option>
+                                    <option>60%</option>
+                                    <option selected>75%</option>
+                                    <option>85%</option>
+                                    <option>95%</option>
+                                </select>
+                            </div>
+
+                            <div class="setting-row">
+                                <label class="setting-label">Custom Imagery Source</label>
+                                <input type="file" id="custom-imagery-upload"
+                                       accept="image/*,.tif,.tiff" class="file-input">
+                            </div>
+
+                            <div class="setting-row">
+                                <label class="setting-label">
+                                    Manual Bounds (for non-GeoTIFF images)
+                                    <span style="color: var(--text-dim); font-size: 11px; font-weight: 400;">
+                                        Leave blank for GeoTIFF or auto-detect
+                                    </span>
+                                </label>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px;">
+                                    <input type="number" id="bounds-north" class="select"
+                                           placeholder="North (lat)" step="0.0001" style="padding: 8px;">
+                                    <input type="number" id="bounds-south" class="select"
+                                           placeholder="South (lat)" step="0.0001" style="padding: 8px;">
+                                    <input type="number" id="bounds-east" class="select"
+                                           placeholder="East (lng)" step="0.0001" style="padding: 8px;">
+                                    <input type="number" id="bounds-west" class="select"
+                                           placeholder="West (lng)" step="0.0001" style="padding: 8px;">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Display Options -->
+                        <div class="settings-card">
+                            <h3 class="card-title">Display Options</h3>
+
+                            <div class="toggle-row">
+                                <span class="setting-label">Show Predictions</span>
+                                <label class="switch">
+                                    <input type="checkbox" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <div class="toggle-row">
+                                <span class="setting-label">Herd Clustering</span>
+                                <label class="switch">
+                                    <input type="checkbox" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <div class="toggle-row">
+                                <span class="setting-label">Historical Trails</span>
+                                <label class="switch">
+                                    <input type="checkbox">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Alerts -->
+                        <div class="settings-card">
+                            <h3 class="card-title">Alerts</h3>
+
+                            <div class="toggle-row">
+                                <span class="setting-label">Movement Alerts</span>
+                                <label class="switch">
+                                    <input type="checkbox" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <div class="toggle-row">
+                                <span class="setting-label">Low Confidence Warning</span>
+                                <label class="switch">
+                                    <input type="checkbox" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <div class="toggle-row">
+                                <span class="setting-label">Email Notifications</span>
+                                <label class="switch">
+                                    <input type="checkbox">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script>
+        // ===== API CLIENT =====
+        class LivestockAPI {
+            constructor(baseURL = 'http://localhost:8000') {
+                this.baseURL = baseURL;
+            }
+
+            async detectCows(file, bounds = null) {
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('conf_threshold', '0.5');
+
+                // Add manual bounds if provided
+                if (bounds && bounds.north && bounds.south && bounds.east && bounds.west) {
+                    formData.append('bounds_north', bounds.north);
+                    formData.append('bounds_south', bounds.south);
+                    formData.append('bounds_east', bounds.east);
+                    formData.append('bounds_west', bounds.west);
+                }
+
+                const response = await fetch(`${this.baseURL}/api/detect`, {
+                    method: 'POST',
+                    body: formData
+                });
+                return response.json();
+            }
+
+            async predictMovement(request) {
+                const response = await fetch(`${this.baseURL}/api/predict`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(request)
+                });
+                return response.json();
+            }
+
+            async analyzeConflicts(herdIds, timeHorizon) {
+                const params = new URLSearchParams({
+                    herds: herdIds.join(','),
+                    horizon: `${timeHorizon}h`
+                });
+                const response = await fetch(`${this.baseURL}/api/analysis/conflicts?${params}`);
+                return response.json();
+            }
+
+            async predictMovementRisk(detections) {
+                const response = await fetch(`${this.baseURL}/api/movement-risk`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ detections })
+                });
+                return response.json();
+            }
+
+            async testConnection() {
+                try {
+                    const response = await fetch(`${this.baseURL}/health`);
+                    return response.json();
+                } catch (error) {
+                    console.error('API connection failed:', error);
+                    return { status: 'disconnected', error: error.message };
+                }
+            }
+        }
+
+        const api = new LivestockAPI();
+
+        // ===== GLOBAL STATE =====
+        let map = null;
+        let mapInit = false;
+        let currentLayer = null;
+        let layers = {};
+
+        let individualCows = [];
+        let cowMarkers = [];
+        let herdClusters = [];
+        let herdMarkers = [];
+        let predictionPaths = [];
+        let conflictZones = [];
+        let currentFocusMode = 'all-cows';
+
+        const HERD_COLORS = [
+            '#e87d4f', '#fbbf24', '#60a5fa', '#34d399',
+            '#a78bfa', '#f472b6', '#fb923c', '#38bdf8'
+        ];
+
+        // ===== TAB SWITCHING =====
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', function() {
+                const panelId = this.getAttribute('data-panel') + '-panel';
+
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+
+                this.classList.add('active');
+                document.getElementById(panelId).classList.add('active');
+
+                if (panelId === 'map-panel' && !mapInit) {
+                    setTimeout(initMap, 100);
+                }
+            });
+        });
+
+        // ===== MAP INITIALIZATION =====
+        function initMap() {
+            if (mapInit) return;
+
+            map = L.map('map', {
+                center: [13.1833, 30.2167],
+                zoom: 10,
+                zoomControl: true
+            });
+
+            layers = {
+                satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: 'ESRI',
+                    maxZoom: 19
+                }),
+                terrain: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+                    attribution: 'OpenTopoMap',
+                    maxZoom: 17
+                }),
+                streets: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: 'OpenStreetMap',
+                    maxZoom: 19
+                })
+            };
+
+            currentLayer = layers.satellite.addTo(map);
+
+            // Layer controls
+            document.querySelectorAll('.map-btn[data-layer]').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const layer = this.getAttribute('data-layer');
+
+                    document.querySelectorAll('.map-btn[data-layer]').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+
+                    if (layers[layer]) {
+                        map.removeLayer(currentLayer);
+                        currentLayer = layers[layer].addTo(map);
+                    }
+                });
+            });
+
+            // Focus mode controls
+            document.querySelectorAll('.map-btn[data-focus]').forEach(btn => {
+                btn.addEventListener('click', async function() {
+                    const mode = this.getAttribute('data-focus');
+                    currentFocusMode = mode;
+
+                    document.querySelectorAll('.map-btn[data-focus]').forEach(b =>
+                        b.classList.remove('active')
+                    );
+                    this.classList.add('active');
+
+                    if (mode === 'all-cows') {
+                        showAllCowsMode();
+                    } else if (mode === 'conflict-areas') {
+                        await showConflictAreasMode();
+                    }
+                });
+            });
+
+            // Time horizon change
+            document.getElementById('time-horizon').addEventListener('change', async function() {
+                if (herdClusters.length > 0) {
+                    await displayPredictionPaths(herdClusters);
+                    if (currentFocusMode === 'conflict-areas') {
+                        await showConflictAreasMode();
+                    }
+                }
+            });
+
+            // Detect button
+            document.getElementById('detect-btn').addEventListener('click', async function() {
+                this.textContent = 'Detecting...';
+                this.disabled = true;
+                await loadAndDetectCows();
+                this.textContent = 'Detect Cows';
+                this.disabled = false;
+            });
+
+            mapInit = true;
+
+            // Load initial mock data
+            loadMockData();
+        }
+
+        // ===== DETECTION =====
+        async function loadAndDetectCows(file = null) {
+            try {
+                let detections;
+
+                if (file) {
+                    // Get manual bounds if provided
+                    const bounds = getManualBounds();
+
+                    detections = await api.detectCows(file, bounds);
+
+                    // Show metadata info
+                    if (detections.metadata) {
+                        const meta = detections.metadata;
+                        console.log('Detection metadata:', meta);
+
+                        if (meta.is_geotiff) {
+                            console.log('✓ GeoTIFF detected - using embedded georeference');
+                        } else if (bounds) {
+                            console.log('✓ Using manual bounds:', bounds);
+                        } else {
+                            console.log('⚠ No bounds provided - using default Sudan region');
+                        }
+                    }
+                } else {
+                    // Use mock data
+                    detections = generateMockDetections();
+                }
+
+                individualCows = detections.individual_cows || [];
+                herdClusters = detections.herds || [];
+
+                displayIndividualCows(individualCows);
+                displayHerds(herdClusters);
+                await displayPredictionPaths(herdClusters);
+
+                if (currentFocusMode === 'all-cows') {
+                    showAllCowsMode();
+                }
+
+                // Show success message
+                if (file) {
+                    alert(`✓ Detected ${individualCows.length} cows in ${herdClusters.length} herds!\n\n` +
+                          `Image: ${file.name}\n` +
+                          `Georeferencing: ${detections.metadata?.is_geotiff ? 'GeoTIFF (automatic)' : 'Manual bounds'}`);
+                }
+            } catch (error) {
+                console.error('Detection error:', error);
+                alert('Could not connect to backend. Using mock data.\n\nError: ' + error.message);
+                loadMockData();
+            }
+        }
+
+        function getManualBounds() {
+            const north = document.getElementById('bounds-north').value;
+            const south = document.getElementById('bounds-south').value;
+            const east = document.getElementById('bounds-east').value;
+            const west = document.getElementById('bounds-west').value;
+
+            if (north && south && east && west) {
+                return {
+                    north: parseFloat(north),
+                    south: parseFloat(south),
+                    east: parseFloat(east),
+                    west: parseFloat(west)
+                };
+            }
+
+            return null;
+        }
+
+        function generateMockDetections() {
+            const cows = [];
+            const herds = [];
+
+            // Generate 3 herd clusters
+            const herdCenters = [
+                {lat: 13.15, lng: 30.18},
+                {lat: 13.22, lng: 30.25},
+                {lat: 13.10, lng: 30.30}
+            ];
+
+            herdCenters.forEach((center, idx) => {
+                const cowsInHerd = [];
+
+                // 20-40 cows per herd
+                const count = Math.floor(Math.random() * 20) + 20;
+
+                for (let i = 0; i < count; i++) {
+                    const cow = {
+                        lat: center.lat + (Math.random() - 0.5) * 0.01,
+                        lng: center.lng + (Math.random() - 0.5) * 0.01,
+                        confidence: 0.7 + Math.random() * 0.25
+                    };
+                    cows.push(cow);
+                    cowsInHerd.push(cow);
+                }
+
+                herds.push({
+                    id: `H-${String(idx + 1).padStart(3, '0')}`,
+                    lat: center.lat,
+                    lng: center.lng,
+                    count: count,
+                    confidence: 0.85,
+                    detections: cowsInHerd
+                });
+            });
+
+            return {
+                individual_cows: cows,
+                herds: herds,
+                total_count: cows.length
+            };
+        }
+
+        async function loadMockData() {
+            console.log('Loading data from API...');
+
+            // Test API connection first
+            const health = await api.testConnection();
+            console.log('API Status:', health);
+
+            if (health.status !== 'healthy') {
+                console.warn('API not available, using mock data');
+                const mockData = generateMockDetections();
+                individualCows = mockData.individual_cows;
+                herdClusters = mockData.herds;
+                displayIndividualCows(individualCows);
+                displayHerds(herdClusters);
+                displayPredictionPaths(herdClusters);
+                return;
+            }
+
+            // Use sample detections from Sudan region
+            const sampleDetections = [
+                { lat: 13.1833, lon: 30.2167 },
+                { lat: 13.1840, lon: 30.2170 },
+                { lat: 13.1850, lon: 30.2175 },
+                { lat: 13.1845, lon: 30.2180 },
+                { lat: 13.1855, lon: 30.2185 },
+                { lat: 13.2200, lon: 30.2500 },
+                { lat: 13.2210, lon: 30.2505 },
+                { lat: 13.2220, lon: 30.2510 },
+            ];
+
+            try {
+                // Get movement risk predictions from API
+                console.log('Calling movement-risk API...');
+                const riskData = await api.predictMovementRisk(sampleDetections);
+                console.log('Risk predictions:', riskData);
+
+                // Convert to individual cows with risk scores
+                individualCows = riskData.predictions.map(pred => ({
+                    lat: pred.input_lat,
+                    lng: pred.input_lon,
+                    confidence: 1.0 - pred.movement_risk_score, // Higher risk = lower confidence
+                    risk_score: pred.movement_risk_score,
+                    features: pred.features_used
+                }));
+
+                // Create simple herd clusters (group nearby cows)
+                herdClusters = createSimpleHerds(individualCows);
+
+                displayIndividualCows(individualCows);
+                displayHerds(herdClusters);
+                await displayPredictionPaths(herdClusters);
+
+                console.log('Data loaded successfully from API!');
+            } catch (error) {
+                console.error('API error, falling back to mock data:', error);
+                const mockData = generateMockDetections();
+                individualCows = mockData.individual_cows;
+                herdClusters = mockData.herds;
+                displayIndividualCows(individualCows);
+                displayHerds(herdClusters);
+                displayPredictionPaths(herdClusters);
+            }
+        }
+
+        function createSimpleHerds(cows) {
+            // Simple clustering: group cows within 0.01 degrees (~1km)
+            const herds = [];
+            const used = new Set();
+
+            cows.forEach((cow, i) => {
+                if (used.has(i)) return;
+
+                const herdMembers = [cow];
+                used.add(i);
+
+                // Find nearby cows
+                cows.forEach((other, j) => {
+                    if (used.has(j)) return;
+                    const dist = Math.sqrt(
+                        Math.pow(cow.lat - other.lat, 2) +
+                        Math.pow(cow.lng - other.lng, 2)
+                    );
+                    if (dist < 0.01) {
+                        herdMembers.push(other);
+                        used.add(j);
+                    }
+                });
+
+                if (herdMembers.length >= 2) {
+                    const avgLat = herdMembers.reduce((sum, c) => sum + c.lat, 0) / herdMembers.length;
+                    const avgLng = herdMembers.reduce((sum, c) => sum + c.lng, 0) / herdMembers.length;
+
+                    herds.push({
+                        id: herds.length + 1,
+                        lat: avgLat,
+                        lng: avgLng,
+                        count: herdMembers.length,
+                        confidence: herdMembers.reduce((sum, c) => sum + c.confidence, 0) / herdMembers.length,
+                        detections: herdMembers
+                    });
+                }
+            });
+
+            return herds;
+        }
+
+        // ===== INDIVIDUAL COW VISUALIZATION =====
+        function displayIndividualCows(detections) {
+            // Clear existing
+            cowMarkers.forEach(m => map.removeLayer(m));
+            cowMarkers = [];
+
+            // Create small dot for each cow
+            detections.forEach(cow => {
+                const cowIcon = L.divIcon({
+                    className: 'cow-dot',
+                    iconSize: [6, 6],
+                    html: '<div style="width: 6px; height: 6px; background: #e87d4f; border-radius: 50%; border: 1px solid white;"></div>'
+                });
+
+                const marker = L.marker([cow.lat, cow.lng], { icon: cowIcon })
+                    .bindPopup(`
+                        <div style="font-family: Inter;">
+                            <strong>Individual Cow</strong><br>
+                            Confidence: ${(cow.confidence * 100).toFixed(1)}%
+                        </div>
+                    `);
+
+                cowMarkers.push(marker);
+
+                // Only add if in "All Cows" mode
+                if (currentFocusMode === 'all-cows') {
+                    marker.addTo(map);
+                }
+            });
+        }
+
+        // ===== HERD VISUALIZATION =====
+        function displayHerds(herds) {
+            // Clear existing
+            herdMarkers.forEach(m => map.removeLayer(m));
+            herdMarkers = [];
+
+            herds.forEach((herd, i) => {
+                const color = HERD_COLORS[i % HERD_COLORS.length];
+
+                const herdIcon = L.divIcon({
+                    className: 'herd-marker',
+                    html: `
+                        <div style="
+                            background: ${color};
+                            border: 2px solid white;
+                            border-radius: 50%;
+                            width: 30px;
+                            height: 30px;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            color: white;
+                            font-weight: 600;
+                            font-size: 12px;
+                            box-shadow: 0 0 20px ${color};
+                        ">
+                            ${herd.count}
+                        </div>
+                    `
+                });
+
+                const marker = L.marker([herd.lat, herd.lng], { icon: herdIcon })
+                    .bindPopup(`
+                        <div style="font-family: Inter;">
+                            <strong style="color: ${color};">Herd ${herd.id}</strong><br>
+                            Cattle count: ${herd.count}<br>
+                            Confidence: ${(herd.confidence * 100).toFixed(1)}%
+                        </div>
+                    `);
+
+                herdMarkers.push(marker);
+                marker.addTo(map);
+            });
+        }
+
+        // ===== PREDICTION PATH VISUALIZATION =====
+        async function displayPredictionPaths(herds) {
+            // Clear existing paths
+            predictionPaths.forEach(p => map.removeLayer(p));
+            predictionPaths = [];
+
+            const timeHorizon = parseInt(document.getElementById('time-horizon').value);
+
+            for (let i = 0; i < herds.length; i++) {
+                const herd = herds[i];
+                const color = HERD_COLORS[i % HERD_COLORS.length];
+
+                let prediction;
+                try {
+                    prediction = await api.predictMovement({
+                        herd_id: herd.id,
+                        detections: herd.detections || [],
+                        time_horizon_hours: timeHorizon
+                    });
+                } catch (error) {
+                    // Use mock predictions
+                    prediction = generateMockPrediction(herd, timeHorizon);
+                }
+
+                // Draw path
+                const pathCoords = prediction.predictions.map(p => [p.lat, p.lng]);
+
+                const polyline = L.polyline(pathCoords, {
+                    color: color,
+                    weight: 3,
+                    opacity: 0.7,
+                    dashArray: '10, 5'
+                }).bindPopup(`
+                    <div style="font-family: Inter;">
+                        <strong style="color: ${color};">Herd ${herd.id}</strong><br>
+                        Predicted path (${timeHorizon}h)
+                    </div>
+                `);
+
+                predictionPaths.push(polyline);
+                polyline.addTo(map);
+
+                // Add time markers
+                prediction.predictions.forEach((point, idx) => {
+                    if (idx === 0) return;
+
+                    const timeMarker = L.divIcon({
+                        className: 'time-marker',
+                        html: `
+                            <div style="
+                                background: white;
+                                color: ${color};
+                                padding: 2px 6px;
+                                border-radius: 4px;
+                                font-size: 10px;
+                                font-weight: 600;
+                                border: 1px solid ${color};
+                            ">
+                                ${point.time_offset_hours}h
+                            </div>
+                        `
+                    });
+
+                    const marker = L.marker([point.lat, point.lng], { icon: timeMarker });
+                    predictionPaths.push(marker);
+                    marker.addTo(map);
+                });
+            }
+        }
+
+        function generateMockPrediction(herd, timeHorizon) {
+            const predictions = [];
+            const steps = [0, 6, 12, 18, 24, 30, 36, 42, 48].filter(t => t <= timeHorizon);
+
+            steps.forEach((hours, step) => {
+                predictions.push({
+                    time_offset_hours: hours,
+                    lat: herd.lat + (step * 0.02),
+                    lng: herd.lng + (step * 0.025),
+                    confidence: 1.0 / (1 + 0.1 * step)
+                });
+            });
+
+            return { predictions };
+        }
+
+        // ===== FOCUS MODES =====
+        function showAllCowsMode() {
+            // Show individual cow markers
+            cowMarkers.forEach(m => m.addTo(map));
+
+            // Hide conflict zones
+            conflictZones.forEach(z => map.removeLayer(z));
+        }
+
+        async function showConflictAreasMode() {
+            // Hide individual cows
+            cowMarkers.forEach(m => map.removeLayer(m));
+
+            // Get conflict analysis
+            let conflicts;
+            try {
+                conflicts = await api.analyzeConflicts(
+                    herdClusters.map(h => h.id),
+                    parseInt(document.getElementById('time-horizon').value)
+                );
+            } catch (error) {
+                console.error('Conflict analysis error:', error);
+                conflicts = [];
+            }
+
+            // Clear old conflict zones
+            conflictZones.forEach(z => map.removeLayer(z));
+            conflictZones = [];
+
+            // Highlight conflict areas
+            conflicts.forEach(conflict => {
+                let color;
+                if (conflict.risk_score >= 7) color = '#ef4444';
+                else if (conflict.risk_score >= 4) color = '#f59e0b';
+                else color = '#eab308';
+
+                const circle = L.circle([conflict.lat, conflict.lng], {
+                    radius: conflict.radius,
+                    color: color,
+                    fillColor: color,
+                    fillOpacity: 0.25,
+                    weight: 2,
+                    dashArray: '5, 5'
+                }).bindPopup(`
+                    <div style="font-family: Inter;">
+                        <strong style="color: ${color};">Conflict Zone</strong><br>
+                        Risk: ${conflict.risk_score}/10<br>
+                        Herds: ${conflict.herd_ids.join(', ')}<br>
+                        Est. time: ${conflict.estimated_time}
+                    </div>
+                `);
+
+                conflictZones.push(circle);
+                circle.addTo(map);
+
+                // Add pulsing center
+                const centerIcon = L.divIcon({
+                    className: 'conflict-center',
+                    html: `
+                        <div style="
+                            width: 12px;
+                            height: 12px;
+                            background: ${color};
+                            border: 2px solid white;
+                            border-radius: 50%;
+                            animation: conflictPulse 2s ease-in-out infinite;
+                        "></div>
+                    `
+                });
+
+                const marker = L.marker([conflict.lat, conflict.lng], { icon: centerIcon });
+                conflictZones.push(marker);
+                marker.addTo(map);
+            });
+        }
+
+        // ===== FILE UPLOADS =====
+        // Model upload
+        document.getElementById('file-upload').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                alert(`Model uploaded: ${file.name}\n\nIn production, this would upload to your server and be available for selection.`);
+            }
+        });
+
+        // Custom imagery upload
+        document.getElementById('custom-imagery-upload').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                document.getElementById('detect-btn').textContent = 'Detecting...';
+                document.getElementById('detect-btn').disabled = true;
+                await loadAndDetectCows(file);
+                document.getElementById('detect-btn').textContent = 'Detect Cows';
+                document.getElementById('detect-btn').disabled = false;
+            }
+        });
+
+        // Add CSS for conflict pulse animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes conflictPulse {
+                0%, 100% { transform: scale(1); opacity: 1; }
+                50% { transform: scale(1.5); opacity: 0.5; }
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Init map on load
+        setTimeout(initMap, 100);
+    </script>
+</body>
+</html>
