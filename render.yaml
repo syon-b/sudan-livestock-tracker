@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: sudan-livestock-tracker
+    env: python
+    region: oregon
+    plan: free
+    buildCommand: cd backend && pip install -r requirements.txt
+    startCommand: cd backend && gunicorn app:app --workers 4 --worker-class uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11
+      - key: API_HOST
+        value: 0.0.0.0
+      - key: API_PORT
+        sync: false
+        value: $PORT
